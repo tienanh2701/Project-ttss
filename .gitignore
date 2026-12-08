@@ -1,0 +1,32 @@
+# Build outputs & binaries (machine-specific)
+bin/
+*.exe
+*.o
+*.obj
+*.out
+
+# Generated benchmark datasets (large .bin files)
+data/
+*.bin
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Office / temp lock files
+~$*.docx
+*.tmp
+*.bak
+*.zip
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
