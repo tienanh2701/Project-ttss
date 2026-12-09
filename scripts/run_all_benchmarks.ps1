@@ -1,4 +1,4 @@
-# Kịch bản biên dịch và chạy toàn bộ kiểm thử + thực nghiệm cốt lõi (Core OpenMP Huffman)
+﻿# Kịch bản biên dịch và chạy toàn bộ kiểm thử + thực nghiệm cốt lõi (Core OpenMP Huffman)
 param(
     [switch]$Smoke
 )
@@ -19,17 +19,15 @@ Write-Host "=== 1. Biên dịch bộ kiểm thử và công cụ sinh dữ liệ
 Write-Host "=== 2. Chạy kiểm thử toàn vẹn 19 nhóm ca biên (CRC32) ===" -ForegroundColor Cyan
 & ".\bin\test_correctness.exe"
 
-Write-Host "=== 3. Biên dịch 5 phiên bản tiến hóa (Case 1..4) và 3 thực nghiệm cốt lõi (Exp 1, 3, 4) ===" -ForegroundColor Cyan
+Write-Host "=== 3. Biên dịch 4 phiên bản tiến hóa (Case 1..3) và 2 thực nghiệm cốt lõi (Exp 1, 3) ===" -ForegroundColor Cyan
 $targets = @(
     @("cases/case1_seq_naive.cpp", "bin/case1_seq_naive.exe"),
     @("cases/case2a_canon_omp_tree.cpp", "bin/case2a_canon_omp_tree.exe"),
     @("cases/case2b_canon_seq_lut.cpp", "bin/case2b_canon_seq_lut.exe"),
     @("cases/case3_par_global_tree.cpp", "bin/case3_par_global_tree.exe"),
-    @("cases/case4_par_block_tree.cpp", "bin/case4_par_block_tree.exe"),
     @("cases/bench_cases.cpp", "bin/bench_cases.exe"),
     @("experiments/exp1_tree_breakeven.cpp", "bin/exp1_tree_breakeven.exe"),
-    @("experiments/exp3_scaling_offset_cost.cpp", "bin/exp3_scaling_offset_cost.exe"),
-    @("experiments/exp4_global_vs_block_tree.cpp", "bin/exp4_global_vs_block_tree.exe")
+    @("experiments/exp3_scaling_offset_cost.cpp", "bin/exp3_scaling_offset_cost.exe")
 )
 foreach ($t in $targets) {
     & $CXX @FLAGS $t[0] -o $t[1]
@@ -40,13 +38,11 @@ if ($Smoke) {
     & ".\bin\gen_datasets.exe" --out-dir data --size-mb 4 --scaling-mb 8 --only D1,D2,D3,D4
     & ".\bin\exp1_tree_breakeven.exe" --smoke
     & ".\bin\exp3_scaling_offset_cost.exe" --smoke
-    & ".\bin\exp4_global_vs_block_tree.exe" --smoke
 } else {
     & ".\bin\gen_datasets.exe" --out-dir data --size-mb 64 --scaling-mb 128 --only D1,D2,D3,D4
     & ".\bin\bench_cases.exe"
     & ".\bin\exp1_tree_breakeven.exe"
     & ".\bin\exp3_scaling_offset_cost.exe"
-    & ".\bin\exp4_global_vs_block_tree.exe"
 }
 
 Write-Host "Hoàn tất toàn bộ quy trình kiểm thử và thực nghiệm cốt lõi!" -ForegroundColor Green

@@ -209,10 +209,8 @@ std::vector<ScalingRow> runScalingSweep(const uint8_t* data,
               << std::setw(8) << "vs2B\n";
 
     std::vector<ScalingRow> rows;
-    const char* modeNames[2] = {"Case 3 (Global 2-Pass)", "Case 4 (Block 1-Pass)"};
-
-    for (int modeIdx = 0; modeIdx < 2; ++modeIdx) {
-        const std::string modeName = modeNames[modeIdx];
+    const std::string modeName = "Case 3 (Global 2-Pass)";
+    {
         double t1CompMs = 0.0;
         double t1DecMs = 0.0;
 
@@ -226,11 +224,7 @@ std::vector<ScalingRow> runScalingSweep(const uint8_t* data,
 
             measureEncDecMs(
                 [&]() {
-                    if (modeIdx == 0) {
-                        encodeGlobalParallel(data, origBytes, BLOCK_SIZE_256K, th, ar, pt);
-                    } else {
-                        encodeBlockAdaptiveParallel(data, origBytes, BLOCK_SIZE_256K, th, ar, pt);
-                    }
+                    encodeGlobalParallel(data, origBytes, BLOCK_SIZE_256K, th, ar, pt);
                     return pt.tTotalCompress();
                 },
                 [&](std::vector<uint8_t>& out) {

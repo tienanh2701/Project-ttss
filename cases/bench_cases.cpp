@@ -38,8 +38,7 @@ enum class CaseKind {
     CASE1,
     CASE2A,
     CASE2B,
-    CASE3,
-    CASE4
+    CASE3
 };
 
 struct CaseSpec {
@@ -187,10 +186,6 @@ void runCaseOnce(
         encodeGlobalParallel(data, n, blockSize, actualThreads, ar, pt);
         decodePHuffWithLUT(ar, actualThreads, 10, false, decoded, decSec);
         break;
-    case CaseKind::CASE4:
-        encodeBlockAdaptiveParallel(data, n, blockSize, actualThreads, ar, pt);
-        decodePHuffWithLUT(ar, actualThreads, 10, false, decoded, decSec);
-        break;
     }
 }
 
@@ -201,7 +196,6 @@ int effectiveThreadsForCase(CaseKind kind, int actualThreads) {
         return 1;
     case CaseKind::CASE2A:
     case CaseKind::CASE3:
-    case CaseKind::CASE4:
         return actualThreads;
     }
     return 1;
@@ -276,17 +270,10 @@ BenchRow benchmarkSingleCase(
     row.compBytes = ar.totalCompressedBytes();
     row.ratioPct = (n > 0) ? (100.0 * static_cast<double>(row.compBytes) / static_cast<double>(n)) : 0.0;
 
-    if (spec.kind == CaseKind::CASE4) {
-        row.tFreqMs = 0.0;
-        row.tTreeUs = 0.0;
-        row.tTotalCompMs = (sumFreq + sumTree + sumEncode) * invR * 1000.0;
-        row.tEncodeMs = row.tTotalCompMs;
-    } else {
-        row.tFreqMs = sumFreq * invR * 1000.0;
-        row.tTreeUs = sumTree * invR * 1e6;
-        row.tEncodeMs = sumEncode * invR * 1000.0;
-        row.tTotalCompMs = (sumFreq + sumTree + sumEncode) * invR * 1000.0;
-    }
+    row.tFreqMs = sumFreq * invR * 1000.0;
+    row.tTreeUs = sumTree * invR * 1e6;
+    row.tEncodeMs = sumEncode * invR * 1000.0;
+    row.tTotalCompMs = (sumFreq + sumTree + sumEncode) * invR * 1000.0;
     row.tDecodeMs = sumDecode * invR * 1000.0;
 
     const double mib = static_cast<double>(n) / (1024.0 * 1024.0);
@@ -389,8 +376,7 @@ int main(int argc, char** argv) {
         {CaseKind::CASE1,  "Case 1",  "Naive Sequential"},
         {CaseKind::CASE2A, "Case 2A", "Canon + OMP Tree"},
         {CaseKind::CASE2B, "Case 2B", "Canon + Seq LUT"},
-        {CaseKind::CASE3,  "Case 3",  "Global 2-Pass Parallel"},
-        {CaseKind::CASE4,  "Case 4",  "Block 1-Pass Parallel"}
+        {CaseKind::CASE3,  "Case 3",  "Global 2-Pass Parallel"}
     };
 
     try {

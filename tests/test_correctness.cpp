@@ -401,26 +401,6 @@ void testRoundTripAllModes(const std::string& label, const std::vector<uint8_t>&
         }
     }
 
-    // 4. Block-Adaptive Parallel
-    {
-        PHuffArchive ar;
-        encodeBlockAdaptiveParallel(input.data(), input.size(), blockSize, 4, ar, pt);
-        CHECK(ar.header.mode == static_cast<uint8_t>(PHuffMode::BLOCK_TREE));
-
-        const size_t expectedHuffSyms = expectedHuffmanSymbolCount(ar);
-        for (int k1 : {8, 10, 12}) {
-            for (int th : {1, 4}) {
-                uint64_t l1 = 0, l2 = 0;
-                decodePHuffWithLUT(ar, th, k1, true, decoded, dt, &l1, &l2);
-                CHECK(verifyBuffersEqual(input.data(), input.size(), decoded.data(), decoded.size()));
-                CHECK(l1 + l2 == expectedHuffSyms);
-                if (expectL2Hits) {
-                    CHECK(l2 > 0);
-                }
-            }
-        }
-    }
-
     ++g_passCount;
 }
 
@@ -437,16 +417,6 @@ void testAllEdgeCases() {
     {
         std::vector<uint8_t> same(1000000, static_cast<uint8_t>('A'));
         testRoundTripAllModes("1M_identical_A", same, 262144);
-
-        // Explicitly confirm RLE_SINGLE triggered in BLOCK_TREE
-        PHuffArchive ar;
-        PhaseTimings pt;
-        encodeBlockAdaptiveParallel(same.data(), same.size(), 262144, 4, ar, pt);
-        CHECK(ar.header.numBlocks == 4);
-        for (const auto& e : ar.index) {
-            CHECK((e.flags & BLOCK_FLAG_RLE_SINGLE) != 0);
-            CHECK(e.compBytes == 1);
-        }
     }
 
     // 4. All 256 byte values including 0x00, \r\n, 0x1A (Ctrl+Z)
@@ -495,15 +465,12 @@ void testAllEdgeCases() {
         }
         testRoundTripAllModes("pure_random_600KB", rnd, 262144);
 
-        PHuffArchive arGlobal, arBlock;
+        PHuffArchive arGlobal;
         PhaseTimings pt;
         encodeGlobalParallel(rnd.data(), rnd.size(), 262144, 4, arGlobal, pt);
-        encodeBlockAdaptiveParallel(rnd.data(), rnd.size(), 262144, 4, arBlock, pt);
-        bool sawRawGlobal = false, sawRawBlock = false;
+        bool sawRawGlobal = false;
         for (const auto& e : arGlobal.index) if (e.flags & BLOCK_FLAG_RAW) sawRawGlobal = true;
-        for (const auto& e : arBlock.index) if (e.flags & BLOCK_FLAG_RAW) sawRawBlock = true;
         CHECK(sawRawGlobal);
-        CHECK(sawRawBlock);
     }
 
     // 7. Pathological deep distribution (D4 Fibonacci style: unconstrained len > 20, L2 hits > 0)
@@ -539,7 +506,7 @@ void testAllEdgeCases() {
         testRoundTripAllModes("D4_Fibonacci_deep_distribution", d4, 131072, true);
     }
 
-    // 8. Heterogeneous multi-regime buffer (BLOCK_TREE outperforms GLOBAL_TREE)
+    // 8. Heterogeneous multi-regime buffer (Global Shared Tree round-trip)
     {
         std::vector<uint8_t> hetero(512 * 1024);
         // First block: only symbols 0..3; second block: only symbols 200..203
@@ -550,12 +517,6 @@ void testAllEdgeCases() {
             hetero[i] = static_cast<uint8_t>(200u + (i & 3u));
         }
         testRoundTripAllModes("heterogeneous_blocks", hetero, 262144);
-
-        PHuffArchive arGlobal, arBlock;
-        PhaseTimings pt;
-        encodeGlobalParallel(hetero.data(), hetero.size(), 262144, 4, arGlobal, pt);
-        encodeBlockAdaptiveParallel(hetero.data(), hetero.size(), 262144, 4, arBlock, pt);
-        CHECK(arBlock.totalCompressedBytes() < arGlobal.totalCompressedBytes());
     }
 }
 
@@ -582,15 +543,13 @@ void testFileRoundTripUnicodeAndCorruption() {
         orig[i] = static_cast<uint8_t>((rng.next64() % 16) * 16);
     }
 
-    for (PHuffMode mode : {PHuffMode::NAIVE_TREE, PHuffMode::GLOBAL_TREE, PHuffMode::BLOCK_TREE}) {
+    for (PHuffMode mode : {PHuffMode::NAIVE_TREE, PHuffMode::GLOBAL_TREE}) {
         PHuffArchive ar;
         PhaseTimings pt;
         if (mode == PHuffMode::NAIVE_TREE) {
             encodeNaiveSeq(orig.data(), orig.size(), ar, pt);
-        } else if (mode == PHuffMode::GLOBAL_TREE) {
-            encodeGlobalParallel(orig.data(), orig.size(), 32768, 4, ar, pt);
         } else {
-            encodeBlockAdaptiveParallel(orig.data(), orig.size(), 32768, 4, ar, pt);
+            encodeGlobalParallel(orig.data(), orig.size(), 32768, 4, ar, pt);
         }
 
         CHECK(saveArchiveToFile(ar, unicodePath));
